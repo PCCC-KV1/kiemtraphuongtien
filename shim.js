@@ -64,8 +64,8 @@
       setItem: function (plate, nguoi, stt, status, note, token) {
         call("setItem", { plate: plate, nguoi: nguoi, stt: stt, status: status, note: note, token: token }, ok, fail);
       },
-      confirmCheck: function (plate, nguoi, token) {
-        call("confirmCheck", { plate: plate, nguoi: nguoi, token: token }, ok, fail);
+      confirmCheck: function (plate, nguoi, token, lines) {
+        call("confirmCheck", { plate: plate, nguoi: nguoi, token: token, lines: lines }, ok, fail);
       },
       adminDangNhap: function (matKhau) {
         call("adminDangNhap", { pass: matKhau }, ok, fail);

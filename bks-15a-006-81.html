@@ -1254,11 +1254,8 @@ let NGUOI = "";            // người đang kiểm tra, chọn bằng ô tròn
 let items = [];            // các mục trong phần việc của NGUOI
 const rosterState = {};    // nguoi -> họ tên đã lưu trên máy chủ ("" nếu chưa có)
 const rowEls = {};         // nguoi -> các phần tử của dòng
-const pending = {};        // stt -> true khi đang ghi
-const saveSeq = {};        // stt -> số thứ tự lần ghi mới nhất
-const lastWrite = {};      // stt -> thời điểm ghi thành công gần nhất
 const dirty = {};          // idx -> true khi ghi chú đang được sửa
-const noteTimers = {};
+const unsent = {};        // idx -> true khi mục đã chọn trên máy này, chưa xác nhận lên máy chủ
 let polling = false;
 let itemEls = [];          // idx -> phần tử li của mục
 let groupEls = [];         // các nhóm theo vị trí: { loc, head, count, idxs }
@@ -1673,12 +1670,8 @@ function resetAll() {
   groupEls = [];
   groupOf = [];
   list.textContent = "";
-  Object.keys(pending).forEach(function (k) { delete pending[k]; });
+  Object.keys(unsent).forEach(function (k) { delete unsent[k]; });
   Object.keys(dirty).forEach(function (k) { delete dirty[k]; });
-  Object.keys(noteTimers).forEach(function (k) {
-    clearTimeout(noteTimers[k]);
-    delete noteTimers[k];
-  });
   confirmedSig = null;
   confirmedAt = "";
   wasPerfect = false;
@@ -1693,17 +1686,16 @@ function applyItems(st, t0) {
   if (!items.length) {
     items = st.items.map(function (x) { return Object.assign({}, x); });
     buildRows();
+    applyDraft(); // khôi phục các mục đã chọn nhưng chưa xác nhận trên máy này
   } else {
+    // Mục chưa xác nhận trên máy này không bị máy chủ ghi đè khi tải định kỳ
     st.items.forEach(function (it, idx) {
-      const busy = pending[it.stt] || dirty[idx] || (lastWrite[it.stt] || 0) > t0;
-      if (!busy) items[idx] = Object.assign({}, it);
+      if (!unsent[idx] && !dirty[idx]) items[idx] = Object.assign({}, it);
     });
   }
   items.forEach(function (_, idx) { paintItem(idx); });
-  // Máy chủ báo đã xác nhận: giữ trạng thái này sau khi tải lại, nhưng không áp dụng khi đang có mục ghi dở
-  const busyAny = items.some(function (x, idx) {
-    return pending[x.stt] || dirty[idx] || (lastWrite[x.stt] || 0) > t0;
-  });
+  // Máy chủ báo đã xác nhận: giữ trạng thái này sau khi tải lại, nhưng không áp dụng khi còn mục chưa xác nhận
+  const busyAny = items.some(function (_, idx) { return unsent[idx] || dirty[idx]; });
   if (!busyAny && st.confirmed) {
     confirmedSig = stateSig();
     confirmedAt = String(st.confirmedAt).split(" ")[0];
@@ -1760,42 +1752,65 @@ function refresh() {
     .getState(PLATE, who, deviceToken());
 }
 
-function saveItem(idx) {
-  const it = items[idx];
-  const stt = it.stt;
-  const who = NGUOI;
-  if (!currentName()) {
-    showStatus("Nhập và lưu họ và tên của người này trước khi ghi.", true);
-    return;
-  }
-  const seq = (saveSeq[stt] || 0) + 1;
-  saveSeq[stt] = seq;
-  pending[stt] = true;
-  google.script.run
-    .withSuccessHandler(function (fresh) {
-      if (saveSeq[stt] !== seq || who !== NGUOI) return; // đã có lần ghi mới hơn, hoặc đã đổi người
-      delete pending[stt];
-      lastWrite[stt] = Date.now();
-      const keepNote = dirty[idx] ? { note: items[idx].note } : {};
-      items[idx] = Object.assign({}, fresh, keepNote);
-      paintItem(idx);
-      update();
-    })
-    .withFailureHandler(function (err) {
-      if (saveSeq[stt] !== seq || who !== NGUOI) return;
-      delete pending[stt];
-      showStatus("Chưa lưu được mục " + stt + ": " + errText(err), true);
-      paintItem(idx);
-      update();
-    })
-    .setItem(PLATE, who, stt, it.status || "", it.note || "", deviceToken());
+// ----- Chọn xong thì giữ trên màn hình, gửi cùng lúc khi bấm Xác nhận -----
+// Mục chưa xác nhận được lưu nháp trên máy này, nên tải lại trang không mất.
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+// Giờ bấm trên máy, cùng định dạng với máy chủ: "HH:mm dd/MM/yyyy"
+function localNowText() {
+  const d = new Date();
+  return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + " " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
 }
 
+function localDay() {
+  const d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+function draftKey() {
+  return "pccc_nhap|" + PLATE + "|" + NGUOI + "|" + localDay();
+}
+
+// Ghi nháp các mục chưa xác nhận. Không còn mục nào thì xoá nháp.
+function writeDraft() {
+  if (!NGUOI) return;
+  const d = {};
+  let any = false;
+  items.forEach(function (it, idx) {
+    if (!unsent[idx]) return;
+    any = true;
+    d[it.stt] = { status: it.status || "", note: it.note || "", by: it.by || "", at: it.at || "" };
+  });
+  try {
+    if (any) localStorage.setItem(draftKey(), JSON.stringify(d));
+    else localStorage.removeItem(draftKey());
+  } catch (err) {}
+}
+
+// Khôi phục nháp khi tải lại trang
+function applyDraft() {
+  if (!NGUOI) return;
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(draftKey()) || "{}") || {}; } catch (err) { d = {}; }
+  items.forEach(function (it, idx) {
+    const v = d[it.stt];
+    if (!v) return;
+    items[idx] = Object.assign({}, it, { status: v.status || null, note: v.note || "", by: v.by || "", at: v.at || "" });
+    unsent[idx] = true;
+  });
+}
+
+// Khoá so sánh một mục: đổi trạng thái, ghi chú hoặc giờ là khác
+function itemKey(it) {
+  return (it.status || "") + "\u0001" + String(it.note || "").trim() + "\u0001" + (it.at || "");
+}
+
+// Ghi chú: chỉ cập nhật màn hình, phần còn lại đã nằm trong nháp
 function commitNote(idx) {
-  clearTimeout(noteTimers[idx]);
   if (!dirty[idx]) return;
   dirty[idx] = false;
-  if (items[idx].status === "thieu") saveItem(idx);
+  paintItem(idx);
+  update();
 }
 
 list.addEventListener("click", function (e) {
@@ -1828,14 +1843,14 @@ list.addEventListener("click", function (e) {
   it.status = it.status === v ? null : v;
   if (it.status !== "thieu") it.note = "";
   it.by = currentName();
-  it.at = "đang lưu...";
+  it.at = localNowText();
+  unsent[idx] = true;
   dirty[idx] = false;
-  clearTimeout(noteTimers[idx]);
   paintItem(idx);
   update();
   popButton(btn);
   blip(it.status);
-  saveItem(idx);
+  writeDraft();
 });
 
 // Nhóm có thể bật, tắt bằng bàn phím
@@ -1851,8 +1866,8 @@ list.addEventListener("input", function (e) {
   const idx = Number(e.target.closest(".item").dataset.idx);
   items[idx].note = e.target.value;
   dirty[idx] = true;
-  clearTimeout(noteTimers[idx]);
-  noteTimers[idx] = setTimeout(function () { commitNote(idx); }, 900);
+  unsent[idx] = true;
+  writeDraft();
 });
 
 list.addEventListener("focusout", function (e) {
@@ -1875,22 +1890,40 @@ roster.addEventListener("change", function (e) {
 });
 
 $("confirm").addEventListener("click", function () {
+  if (confirming) return;
   const btn = $("confirm");
+  const who = NGUOI;
   const sigAtClick = stateSig();
+  // Gửi các mục đã chọn trên máy này trong một lần, kèm giờ bấm của từng mục
+  const lines = [];
+  const sent = {};
+  items.forEach(function (it, idx) {
+    if (!unsent[idx]) return;
+    const note = it.status === "thieu" ? String(it.note || "").trim().slice(0, 200) : "";
+    lines.push({ stt: it.stt, status: it.status || "", note: note, at: it.at || localNowText() });
+    sent[idx] = itemKey(it);
+  });
   confirming = true;
   btn.disabled = true;
   btn.textContent = "Đang xác nhận...";
   google.script.run
     .withSuccessHandler(function (r) {
       confirming = false;
+      if (who !== NGUOI) return;
+      // Chỉ bỏ dấu chưa xác nhận với mục không bị đổi trong lúc chờ máy chủ
+      Object.keys(sent).forEach(function (k) {
+        const idx = Number(k);
+        if (items[idx] && itemKey(items[idx]) === sent[k]) delete unsent[idx];
+      });
+      writeDraft();
       showResult(r, sigAtClick);
     })
     .withFailureHandler(function (err) {
       confirming = false;
-      showStatus(errText(err), true);
+      showStatus("Chưa xác nhận được: " + errText(err) + " Các mục đã chọn vẫn còn, bấm lại được.", true);
       update();
     })
-    .confirmCheck(PLATE, NGUOI, deviceToken());
+    .confirmCheck(PLATE, NGUOI, deviceToken(), JSON.stringify(lines));
 });
 
 // Sau khi xác nhận, khung luôn màu xanh. Mục thiếu chỉ liệt kê, không báo đỏ.
