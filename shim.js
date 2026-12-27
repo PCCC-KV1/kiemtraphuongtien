@@ -70,6 +70,9 @@
       adminDangNhap: function (matKhau) {
         call("adminDangNhap", { pass: matKhau }, ok, fail);
       },
+      adminDatBaoTri: function (matKhau, bat) {
+        call("adminDatBaoTri", { pass: matKhau, bat: bat }, ok, fail);
+      },
       adminMoKhoaTen: function (plate, nguoi, matKhau) {
         call("adminMoKhoaTen", { plate: plate, nguoi: nguoi, pass: matKhau }, ok, fail);
       }

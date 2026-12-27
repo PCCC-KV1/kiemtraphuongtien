@@ -907,6 +907,11 @@ body.scrolled .topbar { transform: none; }
 }
 :root[data-theme="light"] .schema-wrap { background:#0B111A; }
 :root[data-theme="light"] .intro .icon-btn { background:rgba(255,255,255,.08); }
+/* Thông báo đang cập nhật phần mềm: che màn hình chính cho đến khi admin tắt */
+.maint { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 24px; text-align: center; background: var(--bg); color: var(--ink); }
+.maint[hidden] { display: none; }
+.maint p { margin: 0; max-width: 320px; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.maint .admin-link { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 </style>
 <link rel="manifest" href="bks-15cd-000-04.json">
 <link rel="icon" href="icon-192.png">
@@ -1268,9 +1273,16 @@ body.scrolled .topbar { transform: none; }
     <div class="admin-body" id="adminBody" hidden>
       <p class="admin-note">Mở khoá để người đó nhập lại tên hôm nay. Chỉ xoá tên và mã máy hôm nay của người được chọn, các người khác giữ nguyên.</p>
       <div class="admin-list" id="adminList"></div>
+      <button class="btn-admin" id="adminMaint" type="button" style="margin-top:14px">Bật thông báo cập nhật</button>
       <button class="admin-logout" id="adminLogout" type="button">Thoát quản trị</button>
     </div>
   </div>
+</div>
+
+<div class="maint" id="maint" role="status" hidden>
+  <div class="brand-mark" aria-hidden="true">🛠</div>
+  <p>Đang cập nhật phần mềm, xin vui lòng thử lại sau.</p>
+  <button class="admin-link" id="maintAdmin" type="button">Quản trị</button>
 </div>
 
 <div class="dock" id="dock">
@@ -1784,6 +1796,7 @@ function refresh() {
       loaded = true;
       setSync(true);
       setToday();
+      applyBaoTri(st.baoTri);
       applyRoster(st.roster);
       renderSlots(st.slots);
       if (who && who === NGUOI) applyItems(st, t0);
@@ -2789,6 +2802,8 @@ function adminUnlockTap(nguoi, btn) {
 
 function initAdmin() {
   $("adminOpen").addEventListener("click", adminShowPanel);
+  $("maintAdmin").addEventListener("click", adminShowPanel);
+  $("adminMaint").addEventListener("click", adminToggleBaoTri);
   $("adminClose").addEventListener("click", adminHidePanel);
   $("adminLogin").addEventListener("submit", adminLogin);
   $("adminLogout").addEventListener("click", function () {
@@ -2800,6 +2815,42 @@ function initAdmin() {
   $("adminPanel").addEventListener("click", function (e) {
     if (e.target === this) adminHidePanel();
   });
+}
+
+// ----- Thông báo đang cập nhật phần mềm -----
+let baoTriOn = false;
+
+function applyBaoTri(on) {
+  baoTriOn = !!on;
+  $("maint").hidden = !baoTriOn;
+  $("dock").inert = baoTriOn;
+  const main = document.querySelector("main");
+  if (main) main.inert = baoTriOn;
+  const b = $("adminMaint");
+  b.textContent = baoTriOn ? "Tắt thông báo cập nhật" : "Bật thông báo cập nhật";
+}
+
+function adminToggleBaoTri() {
+  if (adminBusy) return;
+  adminBusy = true;
+  $("adminMaint").disabled = true;
+  google.script.run
+    .withSuccessHandler(function (r) {
+      adminBusy = false;
+      $("adminMaint").disabled = false;
+      applyBaoTri(r.baoTri);
+      adminHidePanel();
+      showStatus(r.baoTri ? "Đã bật thông báo cập nhật." : "Đã tắt thông báo cập nhật.");
+      refresh();
+    })
+    .withFailureHandler(function (err) {
+      adminBusy = false;
+      $("adminMaint").disabled = false;
+      const msg = errText(err);
+      if (/mật khẩu|quá nhiều lần/i.test(msg)) { adminSavePass(""); adminShowLogin(msg); }
+      else showStatus(msg, true);
+    })
+    .adminDatBaoTri(adminPass, baoTriOn ? "0" : "1");
 }
 
 // Khởi động
