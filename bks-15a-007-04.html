@@ -910,6 +910,8 @@ body.scrolled .topbar { transform: none; }
 /* Thông báo đang cập nhật phần mềm: che màn hình chính cho đến khi admin tắt */
 .maint { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 24px; text-align: center; background: var(--bg); color: var(--ink); }
 .maint[hidden] { display: none; }
+.test-bar { display: block; width: 100%; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #F5A524; border-radius: 10px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.35; cursor: pointer; }
+.test-bar[hidden] { display: none; }
 .maint p { margin: 0; max-width: 320px; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
 .maint .admin-link { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 </style>
@@ -1246,7 +1248,7 @@ body.scrolled .topbar { transform: none; }
 
   <div class="result" id="result" role="status" hidden></div>
 
-  <footer class="foot">Dữ liệu được lưu trực tiếp vào Google Sheet</footer>
+  <footer class="foot">Dữ liệu được lưu trực tuyến và tổng hợp vào Google Sheet</footer>
 
 <footer class="admin-foot">
   <button class="admin-link" id="adminOpen" type="button">Quản trị</button>
@@ -1273,6 +1275,7 @@ body.scrolled .topbar { transform: none; }
     <div class="admin-body" id="adminBody" hidden>
       <p class="admin-note">Mở khoá để người đó nhập lại tên hôm nay. Chỉ xoá tên và mã máy hôm nay của người được chọn, các người khác giữ nguyên.</p>
       <div class="admin-list" id="adminList"></div>
+      <button class="btn-admin" id="adminThu" type="button" style="margin-top:14px" hidden>Vào thử app (chỉ máy này)</button>
       <button class="btn-admin" id="adminMaint" type="button" style="margin-top:14px">Bật thông báo cập nhật</button>
       <button class="admin-logout" id="adminLogout" type="button">Thoát quản trị</button>
     </div>
@@ -1288,6 +1291,7 @@ body.scrolled .topbar { transform: none; }
 <div class="dock" id="dock">
   <div class="dock-inner">
     <div class="dock-bar" aria-hidden="true"><span id="dockFill"></span></div>
+    <button class="test-bar" id="testBar" type="button" hidden>Đang bảo trì · Bấm để tắt thông báo</button>
     <div class="hint" id="hint"></div>
     <button class="btn-primary" id="confirm" type="button" disabled>Xác nhận kiểm tra</button>
   </div>
@@ -1297,6 +1301,375 @@ body.scrolled .topbar { transform: none; }
 const PLATE = "BKS 15A-007.04";
 const ASSIGNMENT = [{"nguoi":"Người 1","viTri":["Carbin","Ngăn 1"]},{"nguoi":"Người 2","viTri":["Ngăn 2","Ngăn 3"]},{"nguoi":"Người 3","viTri":["Ngăn 4","Ngăn 7"]},{"nguoi":"Người 4","viTri":["Ngăn 5","Ngăn 6"]}];
 const TIEU_DE = "Xe của phân đội Trung Tâm";
+
+// ===== DỮ LIỆU HẰNG NGÀY: FIREBASE =====
+// Tên người kiểm tra, mục đã chọn và phiếu xác nhận lưu thẳng vào Firebase Realtime Database.
+// Phần quản trị (mật khẩu, mở khoá, thông báo cập nhật) vẫn đi qua Apps Script.
+// Máy chủ Apps Script định kỳ chép dữ liệu từ Firebase về Google Sheet.
+const FB_KEY = "AIzaSyDceOJ4eEJ4yPTBnGqMYvuivlVDvfL-BCk";
+const FB_DB = "https:\/\/pccc-kv1-97db1-default-rtdb.asia-southeast1.firebasedatabase.app";
+const FB_LOC = ["Carbin", "Ngăn 1", "Ngăn 2", "Ngăn 3", "Ngăn 4", "Ngăn 5", "Ngăn 6", "Ngăn 7", "Nóc xe"];
+const FB_XE = PLATE.replace("BKS ", "").replace(/[.#$\[\]\/]/g, "_");
+
+const duLieu = (function () {
+  let auth = null;      // { uid, idToken, refreshToken, het }
+  let authCho = null;
+  let lech = 0;         // chênh giữa giờ máy chủ và giờ máy này (ms)
+  let ds = null;        // danh sách phương tiện của xe
+  let dsMoi = false;
+  let ngay = "";        // ngày của bản dữ liệu đang giữ
+  let data = null;      // dữ liệu trong ngày: { roster, items, confirm }
+  let es = null;        // luồng cập nhật tức thì
+  let esLuc = 0;        // lần cuối luồng có tín hiệu
+  let hen = null;
+  let baoTri = false;
+  let baoTriLuc = 0;
+
+  function doc(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function ghi(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function goi(url, opt) {
+    const huy = new AbortController();
+    const t = setTimeout(function () { huy.abort(); }, 15000);
+    opt = opt || {};
+    opt.signal = huy.signal;
+    return fetch(url, opt).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (body) {
+        clearTimeout(t);
+        if (!res.ok) {
+          const e = new Error((body && body.error && (body.error.message || body.error)) || ("Lỗi " + res.status));
+          e.ma = res.status;
+          throw e;
+        }
+        return body;
+      });
+    }, function () {
+      clearTimeout(t);
+      throw new Error("Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.");
+    });
+  }
+
+  // Giờ máy chủ lấy từ mã đăng nhập, để máy chỉnh sai giờ vẫn ghi đúng ngày
+  function nhanAuth(uid, idToken, refreshToken, song) {
+    try {
+      const p = JSON.parse(atob(idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const d = p.iat * 1000 - Date.now();
+      lech = Math.abs(d) > 60000 ? d : 0;
+    } catch (e) {}
+    auth = { uid: uid, idToken: idToken, refreshToken: refreshToken, het: Date.now() + (Number(song || 3600) - 120) * 1000 };
+    ghi("pccc_fb", JSON.stringify({ uid: uid, refreshToken: refreshToken }));
+    return auth;
+  }
+
+  function dangKy() {
+    return goi("https:\/\/identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FB_KEY, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ returnSecureToken: true })
+    }).then(function (r) {
+      return nhanAuth(r.localId, r.idToken, r.refreshToken, r.expiresIn);
+    }, function (e) {
+      if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(e.message)) throw new Error("Chưa bật đăng nhập ẩn danh trên Firebase.");
+      throw e;
+    });
+  }
+
+  // Đăng nhập ẩn danh một lần, lần sau dùng lại đúng mã đó (tên đã khoá theo mã này)
+  function dangNhap() {
+    if (auth && Date.now() < auth.het) return Promise.resolve(auth);
+    if (authCho) return authCho;
+    let cu = null;
+    try { cu = JSON.parse(doc("pccc_fb")); } catch (e) {}
+    const rt = (auth && auth.refreshToken) || (cu && cu.refreshToken);
+    const p = !rt ? dangKy() : goi("https:\/\/securetoken.googleapis.com/v1/token?key=" + FB_KEY, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt)
+    }).then(function (r) {
+      return nhanAuth(r.user_id, r.id_token, r.refresh_token, r.expires_in);
+    }, function (e) {
+      // Chỉ tạo mã mới khi mã cũ thật sự hỏng, không phải do mất mạng
+      if (/TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/.test(e.message)) return dangKy();
+      throw e;
+    });
+    authCho = p.then(function (a) { authCho = null; return a; }, function (e) { authCho = null; throw e; });
+    return authCho;
+  }
+
+  function url(path) {
+    return FB_DB + "/" + path + ".json?auth=" + encodeURIComponent(auth.idToken);
+  }
+  function db(method, path, body) {
+    return dangNhap().then(function () {
+      return goi(url(path), body === undefined ? { method: method } : { method: method, body: JSON.stringify(body) });
+    });
+  }
+
+  function gio() {
+    // Giờ Việt Nam (UTC+7)
+    const d = new Date(Date.now() + lech + 7 * 3600000).toISOString();
+    return { ngay: d.slice(0, 10), chu: d.slice(11, 16) + " " + d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) };
+  }
+  function duong() { return "xe/" + FB_XE + "/" + ngay; }
+
+  function taiDanhSach() {
+    if (ds && dsMoi) return Promise.resolve(ds);
+    return db("GET", "ds/" + FB_XE).then(function (v) {
+      if (!v) throw new Error("Chưa có danh sách phương tiện trên Firebase. Người quản trị cần chạy caiDatFirebase.");
+      ds = v;
+      dsMoi = true;
+      ghi("pccc_ds_" + FB_XE, JSON.stringify(v));
+      return ds;
+    }).catch(function (e) {
+      try { ds = JSON.parse(doc("pccc_ds_" + FB_XE)); } catch (x) {}
+      if (ds) return ds;
+      throw e;
+    });
+  }
+
+  // Ghi một thay đổi từ luồng vào bản dữ liệu đang giữ
+  function dat(path, val, gop) {
+    const khoa = path.split("/").filter(Boolean);
+    if (gop) {
+      Object.keys(val || {}).forEach(function (k) { dat(khoa.concat(k).join("/"), val[k], false); });
+      return;
+    }
+    if (!khoa.length) { data = val || {}; return; }
+    if (!data) data = {};
+    let o = data;
+    for (let i = 0; i < khoa.length - 1; i++) {
+      if (!o[khoa[i]] || typeof o[khoa[i]] !== "object") o[khoa[i]] = {};
+      o = o[khoa[i]];
+    }
+    if (val === null) delete o[khoa[khoa.length - 1]];
+    else o[khoa[khoa.length - 1]] = val;
+  }
+
+  function dongLuong() {
+    if (es) es.close();
+    es = null;
+    esLuc = 0;
+  }
+
+  // Luồng cập nhật: máy khác tích hay lưu tên thì thấy gần như ngay
+  function moLuong() {
+    if (es || !window.EventSource) return;
+    const n = new EventSource(url(duong()));
+    es = n;
+    function nhan(gop) {
+      return function (ev) {
+        if (es !== n) return;
+        let m = null;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
+        dat(m.path, m.data, gop);
+        esLuc = Date.now();
+        clearTimeout(hen);
+        hen = setTimeout(function () { refresh(); }, 150);
+      };
+    }
+    n.addEventListener("put", nhan(false));
+    n.addEventListener("patch", nhan(true));
+    n.addEventListener("keep-alive", function () { if (es === n && esLuc) esLuc = Date.now(); });
+    n.addEventListener("auth_revoked", function () { if (es === n) { dongLuong(); auth.het = 0; } });
+    n.addEventListener("cancel", function () { if (es === n) dongLuong(); });
+    n.onerror = function () { if (es === n) dongLuong(); };
+  }
+
+  // Mở lại máy sau khi để nền: luồng cũ có thể đã chết, bỏ đi để tải lại ngay
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") { dongLuong(); baoTriLuc = 0; }
+  });
+
+  // Dữ liệu hôm nay. Luồng còn sống thì dùng bản đang giữ, không thì tải lại.
+  function hienTai(epTai) {
+    if (navigator.onLine === false) {
+      dongLuong();
+      return Promise.reject(new Error("Không có mạng, chưa lưu được. Kiểm tra mạng rồi thử lại."));
+    }
+    return dangNhap().then(function () {
+      const d = gio().ngay;
+      if (d !== ngay) { ngay = d; data = null; dongLuong(); }
+      moLuong();
+      if (!epTai && data && esLuc && Date.now() - esLuc < 45000) return data;
+      if (esLuc && Date.now() - esLuc >= 45000) dongLuong();
+      return db("GET", duong()).then(function (v) {
+        if (d === ngay) data = v || {};
+        return data || {};
+      });
+    });
+  }
+
+  function taiBaoTri() {
+    if (Date.now() - baoTriLuc < 10000) return Promise.resolve(baoTri);
+    return goi(FB_DB + "/baoTri.json").then(function (v) {
+      baoTri = v === true;
+      baoTriLuc = Date.now();
+      return baoTri;
+    }, function () { return baoTri; });
+  }
+
+  function so(n) { return n.replace("Người ", "n"); }
+  function cuaNguoi(d, n) { return (d.roster && d.roster[so(n)]) || null; }
+  function tenTheoNguoi(d) {
+    const map = {};
+    ASSIGNMENT.forEach(function (a) {
+      const r = cuaNguoi(d, a.nguoi);
+      if (r) map[a.nguoi] = r.ten;
+    });
+    return map;
+  }
+
+  function mucCua(d, n) {
+    const a = ASSIGNMENT.filter(function (x) { return x.nguoi === n; })[0];
+    const luu = (d.items && d.items[so(n)]) || {};
+    return ds.map(function (r, i) {
+      return { stt: i + 1, name: r[0], unit: r[1], qty: r[2], loc: r[3] };
+    }).filter(function (x) { return a.viTri.indexOf(x.loc) !== -1; })
+      .sort(function (p, q) { return FB_LOC.indexOf(p.loc) - FB_LOC.indexOf(q.loc) || p.stt - q.stt; })
+      .map(function (x) {
+        const m = luu["s" + x.stt] || {};
+        return Object.assign(x, { status: m.status || null, note: m.note || "", by: m.by || "", at: m.at || "" });
+      });
+  }
+
+  function tomTat(muc) {
+    const thieu = muc.filter(function (x) { return x.status === "thieu"; });
+    return {
+      ok: muc.length - thieu.length,
+      missing: thieu.length,
+      missingItems: thieu.map(function (x) { return { name: x.name, note: x.note }; }),
+      detail: thieu.map(function (x) { return x.stt + ". " + x.name + (x.note ? " (" + x.note + ")" : ""); }).join("\n")
+    };
+  }
+
+  // Lần xác nhận mới nhất, nếu cùng nội dung với trạng thái hiện tại
+  function trungXacNhan(d, n, tt) {
+    const cac = (d.confirm && d.confirm[so(n)]) || {};
+    const khoa = Object.keys(cac).sort();
+    const c = khoa.length ? cac[khoa[khoa.length - 1]] : null;
+    return c && c.ok === tt.ok && c.missing === tt.missing && (c.detail || "") === tt.detail ? c : null;
+  }
+
+  function getState(plate, nguoi) {
+    return Promise.all([hienTai(false), taiDanhSach(), taiBaoTri()]).then(function (kq) {
+      const d = kq[0];
+      const slots = ASSIGNMENT.map(function (a) {
+        const r = cuaNguoi(d, a.nguoi);
+        const muc = mucCua(d, a.nguoi);
+        return {
+          nguoi: a.nguoi,
+          viTri: a.viTri.join(", "),
+          ten: r ? r.ten : "",
+          mine: !!r && r.uid === auth.uid,
+          done: muc.filter(function (x) { return !!x.status; }).length,
+          total: muc.length,
+          missing: muc.filter(function (x) { return x.status === "thieu"; }).length
+        };
+      });
+      const items = nguoi ? mucCua(d, nguoi) : [];
+      const xong = items.length > 0 && items.every(function (x) { return !!x.status; });
+      const dup = xong ? trungXacNhan(d, nguoi, tomTat(items)) : null;
+      return {
+        day: ngay, plate: plate, nguoi: nguoi || "",
+        roster: tenTheoNguoi(d), slots: slots, items: items,
+        mine: slots.some(function (s) { return s.nguoi === nguoi && s.mine; }),
+        confirmed: !!dup, confirmedAt: dup ? dup.at : "",
+        baoTri: kq[2]
+      };
+    });
+  }
+
+  function daCoTen(ten) {
+    return new Error("Ô này đã có tên " + ten + " và được khóa trong ngày. Nhờ người quản lý mở khóa nếu nhập sai.");
+  }
+
+  function setRoster(plate, nguoi, ten) {
+    const name = String(ten || "").trim().slice(0, 60);
+    if (!name) return Promise.reject(new Error("Nhập họ và tên trước khi lưu."));
+    return hienTai(true).then(function (d) {
+      const cu = cuaNguoi(d, nguoi);
+      if (cu) throw daCoTen(cu.ten);
+      const moi = { ten: name, uid: auth.uid, at: gio().chu };
+      return db("PUT", duong() + "/roster/" + so(nguoi), moi).then(function () {
+        dat("roster/" + so(nguoi), moi, false);
+        return tenTheoNguoi(data);
+      }, function (e) {
+        if (e.ma !== 401 && e.ma !== 403) throw e;
+        // Máy khác vừa lưu trước
+        return hienTai(true).then(function (d2) {
+          const r = cuaNguoi(d2, nguoi);
+          if (r) throw daCoTen(r.ten);
+          throw new Error("Firebase từ chối ghi. Người quản trị cần kiểm tra lại Rules.");
+        });
+      });
+    });
+  }
+
+  function confirmCheck(plate, nguoi, token, lines) {
+    let gui = [];
+    try { gui = JSON.parse(lines || "[]"); } catch (e) {}
+    return Promise.all([hienTai(true), taiDanhSach()]).then(function (kq) {
+      const d = kq[0];
+      const r = cuaNguoi(d, nguoi);
+      if (!r) throw new Error("Nhập họ và tên của người này trước khi chọn hoặc xác nhận.");
+      if (r.uid !== auth.uid) throw new Error("Phần việc của " + r.ten + " đang được kiểm tra trên một máy khác.");
+      const muc = mucCua(d, nguoi);
+      const thayDoi = {};
+      gui.forEach(function (u) {
+        const x = muc.filter(function (m) { return m.stt === Number(u.stt); })[0];
+        if (!x) throw new Error("Mục này không thuộc phần việc của bạn.");
+        if (x.status && x.by !== r.ten) throw new Error("Mục " + x.stt + " do " + x.by + " kiểm tra. Chỉ người đó mới sửa được.");
+        const status = u.status === "du" || u.status === "thieu" ? u.status : "";
+        const moi = {
+          status: status,
+          note: status === "thieu" ? String(u.note || "").trim().slice(0, 200) : "",
+          by: r.ten,
+          at: /^\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}$/.test(u.at || "") ? u.at : gio().chu
+        };
+        Object.assign(x, moi);
+        thayDoi["items/" + so(nguoi) + "/s" + x.stt] = moi;
+      });
+      const con = muc.filter(function (x) { return !x.status; }).length;
+      if (con) throw new Error("Còn " + con + " mục chưa chọn Đủ hoặc Thiếu.");
+      const tt = tomTat(muc);
+      const dup = trungXacNhan(d, nguoi, tt);
+      const at = dup ? dup.at : gio().chu;
+      if (!dup) {
+        thayDoi["confirm/" + so(nguoi) + "/t" + (Date.now() + lech)] = {
+          checker: r.ten, at: at, ok: tt.ok, missing: tt.missing, detail: tt.detail
+        };
+      }
+      const ketQua = {
+        plate: plate, nguoi: nguoi, checker: r.ten, at: at,
+        ok: tt.ok, missing: tt.missing, missingItems: tt.missingItems, duplicate: !!dup
+      };
+      if (!Object.keys(thayDoi).length) return ketQua;
+      return db("PATCH", duong(), thayDoi).then(function () {
+        dat("", thayDoi, true);
+        return ketQua;
+      }, function (e) {
+        if (e.ma === 401 || e.ma === 403) throw new Error("Không ghi được: tên của bạn có thể vừa được mở khoá. Tải lại trang rồi thử lại.");
+        throw e;
+      });
+    });
+  }
+
+  // Cùng kiểu gọi với google.script.run để phần giao diện giữ nguyên
+  function tao(ok, loi) {
+    function chay(p) {
+      p.then(function (v) { if (ok) ok(v); }, function (e) { if (loi) loi(e); });
+    }
+    return {
+      withSuccessHandler: function (f) { return tao(f, loi); },
+      withFailureHandler: function (f) { return tao(ok, f); },
+      getState: function (plate, nguoi) { chay(getState(plate, nguoi)); },
+      setRoster: function (plate, nguoi, ten) { chay(setRoster(plate, nguoi, ten)); },
+      confirmCheck: function (plate, nguoi, token, lines) { chay(confirmCheck(plate, nguoi, token, lines)); },
+      lamMoiBaoTri: function () { baoTriLuc = 0; }
+    };
+  }
+  return tao(null, null);
+})();
 
 const $ = function (id) { return document.getElementById(id); };
 const list = $("items");
@@ -1509,7 +1882,7 @@ function saveName(n) {
     return;
   }
   r.save.disabled = true;
-  google.script.run
+  duLieu
     .withSuccessHandler(function (map) {
       r.save.disabled = false;
       applyRoster(map);
@@ -1791,7 +2164,7 @@ function refresh() {
   polling = true;
   const who = NGUOI;
   const t0 = Date.now();
-  google.script.run
+  duLieu
     .withSuccessHandler(function (st) {
       loaded = true;
       setSync(true);
@@ -1964,7 +2337,7 @@ $("confirm").addEventListener("click", function () {
   confirming = true;
   btn.disabled = true;
   btn.textContent = "Đang xác nhận...";
-  google.script.run
+  duLieu
     .withSuccessHandler(function (r) {
       confirming = false;
       if (who !== NGUOI) return;
@@ -2804,10 +3177,18 @@ function initAdmin() {
   $("adminOpen").addEventListener("click", adminShowPanel);
   $("maintAdmin").addEventListener("click", adminShowPanel);
   $("adminMaint").addEventListener("click", adminToggleBaoTri);
+  $("adminThu").addEventListener("click", function () {
+    datVaoThu(true);
+    applyBaoTri(true);
+    adminHidePanel();
+  });
+  $("testBar").addEventListener("click", adminShowPanel);
   $("adminClose").addEventListener("click", adminHidePanel);
   $("adminLogin").addEventListener("submit", adminLogin);
   $("adminLogout").addEventListener("click", function () {
     adminSavePass("");
+    datVaoThu(false);
+    applyBaoTri(baoTriOn);
     adminClearArm();
     adminShowLogin("Đã thoát quản trị.");
   });
@@ -2820,12 +3201,28 @@ function initAdmin() {
 // ----- Thông báo đang cập nhật phần mềm -----
 let baoTriOn = false;
 
+// Quản trị viên được "vào thử" khi đang bảo trì, chỉ trên máy này, đến khi đóng app
+const THU_KEY = "pccc_admin_thu";
+let vaoThu = false;
+try { vaoThu = sessionStorage.getItem(THU_KEY) === "1"; } catch (err) {}
+function datVaoThu(on) {
+  vaoThu = on;
+  try {
+    if (on) sessionStorage.setItem(THU_KEY, "1");
+    else sessionStorage.removeItem(THU_KEY);
+  } catch (err) {}
+}
+
 function applyBaoTri(on) {
   baoTriOn = !!on;
-  $("maint").hidden = !baoTriOn;
-  $("dock").inert = baoTriOn;
+  if (!baoTriOn && vaoThu) datVaoThu(false);
+  const chan = baoTriOn && !vaoThu;
+  $("maint").hidden = !chan;
+  $("dock").inert = chan;
+  $("testBar").hidden = !(baoTriOn && vaoThu);
+  $("adminThu").hidden = !(baoTriOn && !vaoThu);
   const main = document.querySelector("main");
-  if (main) main.inert = baoTriOn;
+  if (main) main.inert = chan;
   const b = $("adminMaint");
   b.textContent = baoTriOn ? "Tắt thông báo cập nhật" : "Bật thông báo cập nhật";
 }
@@ -2836,6 +3233,7 @@ function adminToggleBaoTri() {
   $("adminMaint").disabled = true;
   google.script.run
     .withSuccessHandler(function (r) {
+      duLieu.lamMoiBaoTri();
       adminBusy = false;
       $("adminMaint").disabled = false;
       applyBaoTri(r.baoTri);
@@ -2870,11 +3268,11 @@ markActive();
 $("part").textContent = NGUOI ? "Phần việc của bạn: " + viTriOf(NGUOI) : "";
 update();
 refresh();
+setInterval(refresh, 4000);
 initIntro();
 initUi();
 initAdmin();
 </script>
-<script src="live.js"></script>
 
 </body>
 </html>
