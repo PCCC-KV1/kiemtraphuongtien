@@ -914,6 +914,26 @@ body.scrolled .topbar { transform: none; }
 .test-bar[hidden] { display: none; }
 .maint p { margin: 0; max-width: 320px; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
 .maint .admin-link { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.maint p.mt-title { max-width: 340px; font-size: 26px; font-weight: 800; line-height: 1.3; }
+.maint p.mt-sub { max-width: 300px; font-size: 15px; font-weight: 500; line-height: 1.6; opacity: .75; }
+.mt-dem { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.mt-dem[hidden] { display: none; }
+.mt-dem strong { font-size: 46px; font-weight: 800; line-height: 1.1; color: #F5A524; font-variant-numeric: tabular-nums; }
+.mt-dem.het strong { display: none; }
+.mt-chon { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 14px; }
+.mt-chon[hidden] { display: none; }
+.mt-chon select { font-family: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid #9AA4B2; background: var(--bg); color: var(--ink); }
+.mt-scene { width: min(320px, 100%); }
+.mt-gear { transform-origin: 50.5px 54.5px; animation: mtSpin 6s linear infinite; }
+.mt-truck { animation: mtRung 1.4s ease-in-out infinite; }
+.mt-red { animation: mtNhay .9s steps(1) infinite; }
+.mt-blue { animation: mtNhay .9s steps(1) -.45s infinite; }
+.mt-bar { width: min(240px, 70%); height: 10px; border-radius: 6px; background: repeating-linear-gradient(-45deg, #F5A524 0 12px, #2A2F3A 12px 24px); background-size: 34px 100%; animation: mtChay 1s linear infinite; }
+@keyframes mtSpin { to { transform: rotate(360deg); } }
+@keyframes mtRung { 50% { transform: translateY(-3px); } }
+@keyframes mtNhay { 50% { opacity: .2; } }
+@keyframes mtChay { to { background-position: 34px 0; } }
+@media (prefers-reduced-motion: reduce) { .mt-gear, .mt-truck, .mt-red, .mt-blue, .mt-bar { animation: none; } }
 </style>
 <link rel="manifest" href="bks-15cd-000-04.json">
 <link rel="icon" href="icon-192.png">
@@ -1276,6 +1296,9 @@ body.scrolled .topbar { transform: none; }
       <p class="admin-note">Mở khoá để người đó nhập lại tên hôm nay. Chỉ xoá tên và mã máy hôm nay của người được chọn, các người khác giữ nguyên.</p>
       <div class="admin-list" id="adminList"></div>
       <button class="btn-admin" id="adminThu" type="button" style="margin-top:14px" hidden>Vào thử app (chỉ máy này)</button>
+      <label class="mt-chon" id="mtChon">Dự kiến xong sau
+        <select id="mtPhut"><option value="">Không đếm ngược</option><option value="5">5 phút</option><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option><option value="120">2 giờ</option></select>
+      </label>
       <button class="btn-admin" id="adminMaint" type="button" style="margin-top:14px">Bật thông báo cập nhật</button>
       <button class="admin-logout" id="adminLogout" type="button">Thoát quản trị</button>
     </div>
@@ -1283,8 +1306,28 @@ body.scrolled .topbar { transform: none; }
 </div>
 
 <div class="maint" id="maint" role="status" hidden>
-  <div class="brand-mark" aria-hidden="true">🛠</div>
-  <p>Đang cập nhật phần mềm, xin vui lòng thử lại sau.</p>
+  <div class="mt-scene" aria-hidden="true">
+    <svg viewBox="0 0 320 170" width="100%">
+      <g class="mt-gear"><path d="M50 22l5 1 2 7 6 3 6-3 6 6-3 6 3 6 7 2v9l-7 2-3 6 3 6-6 6-6-3-6 3-2 7h-9l-2-7-6-3-6 3-6-6 3-6-3-6-7-2v-9l7-2 3-6-3-6 6-6 6 3 6-3 2-7z" fill="#F5A524"/><circle cx="50.5" cy="54.5" r="11" fill="var(--bg)"/></g>
+      <g class="mt-truck">
+        <rect class="mt-red" x="238" y="56" width="18" height="11" rx="4" fill="#FF3B4E"/>
+        <rect class="mt-blue" x="256" y="56" width="18" height="11" rx="4" fill="#3B82F6"/>
+        <path d="M70 62h150M70 74h150M84 62v12M104 62v12M124 62v12M144 62v12M164 62v12M184 62v12M204 62v12" stroke="#9AA4B2" stroke-width="3" fill="none"/>
+        <rect x="56" y="78" width="170" height="58" rx="6" fill="#D92D3A"/>
+        <path d="M226 68h40q10 0 15 9l15 27q3 5 3 11v21h-73z" fill="#E8414D"/>
+        <path d="M238 78h27q5 0 8 5l12 22h-47z" fill="#BFE3FF"/>
+        <rect x="68" y="88" width="42" height="38" rx="3" fill="#B3202C"/><rect x="118" y="88" width="42" height="38" rx="3" fill="#B3202C"/><rect x="168" y="88" width="46" height="38" rx="3" fill="#B3202C"/>
+        <rect x="56" y="128" width="243" height="6" fill="#F4F6F9"/>
+        <g class="mt-wheel"><circle cx="100" cy="142" r="19" fill="#161B24"/><circle cx="100" cy="142" r="8" fill="#C7CED8"/></g>
+        <g class="mt-wheel"><circle cx="260" cy="142" r="19" fill="#161B24"/><circle cx="260" cy="142" r="8" fill="#C7CED8"/></g>
+      </g>
+      <rect x="20" y="163" width="280" height="3" rx="1.5" fill="#9AA4B2" opacity=".35"/>
+    </svg>
+  </div>
+  <p class="mt-title">Xe đang vào xưởng nâng cấp</p>
+  <p class="mt-sub">Phần mềm đang được cập nhật, anh em đợi một chút nhé. Xong là trang tự mở lại.</p>
+  <div class="mt-dem" id="mtDem" hidden><span id="mtNhan">Dự kiến xong sau</span><strong id="mtSo" role="timer" aria-live="off"></strong></div>
+  <div class="mt-bar" aria-hidden="true"></div>
   <button class="admin-link" id="maintAdmin" type="button">Quản trị</button>
 </div>
 
@@ -1324,6 +1367,7 @@ const duLieu = (function () {
   let hen = null;
   let baoTri = false;
   let baoTriLuc = 0;
+  let baoTriXong = 0;
 
   function doc(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ghi(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -1502,7 +1546,8 @@ const duLieu = (function () {
   function taiBaoTri() {
     if (Date.now() - baoTriLuc < 10000) return Promise.resolve(baoTri);
     return goi(FB_DB + "/baoTri.json").then(function (v) {
-      baoTri = v === true;
+      baoTri = v === true || (typeof v === "number" && v > 0);
+      baoTriXong = typeof v === "number" ? v : 0;
       baoTriLuc = Date.now();
       return baoTri;
     }, function () { return baoTri; });
@@ -1574,7 +1619,8 @@ const duLieu = (function () {
         roster: tenTheoNguoi(d), slots: slots, items: items,
         mine: slots.some(function (s) { return s.nguoi === nguoi && s.mine; }),
         confirmed: !!dup, confirmedAt: dup ? dup.at : "",
-        baoTri: kq[2]
+        baoTri: kq[2],
+        baoTriCon: kq[2] && baoTriXong ? baoTriXong - (Date.now() + lech) : null
       };
     });
   }
@@ -2170,6 +2216,7 @@ function refresh() {
       setSync(true);
       setToday();
       applyBaoTri(st.baoTri);
+      datDemNguoc(st.baoTriCon);
       applyRoster(st.roster);
       renderSlots(st.slots);
       if (who && who === NGUOI) applyItems(st, t0);
@@ -3213,8 +3260,27 @@ function datVaoThu(on) {
   } catch (err) {}
 }
 
+// Đồng hồ đếm ngược trên màn hình thông báo
+let demDen = 0;
+function veDemNguoc() {
+  const o = $("mtDem");
+  o.hidden = !demDen;
+  if (!demDen) return;
+  const giay = Math.max(0, Math.ceil((demDen - Date.now()) / 1000));
+  const hai = function (n) { return String(n).padStart(2, "0"); };
+  o.classList.toggle("het", !giay);
+  $("mtNhan").textContent = giay ? "Dự kiến xong sau" : "Sắp xong rồi, đợi thêm chút nhé";
+  $("mtSo").textContent = (giay >= 3600 ? Math.floor(giay / 3600) + ":" : "") + hai(Math.floor(giay / 60) % 60) + ":" + hai(giay % 60);
+}
+function datDemNguoc(conMs) {
+  demDen = typeof conMs === "number" ? Date.now() + conMs : 0;
+  veDemNguoc();
+}
+setInterval(veDemNguoc, 1000);
+
 function applyBaoTri(on) {
   baoTriOn = !!on;
+  $("mtChon").hidden = baoTriOn;
   if (!baoTriOn && vaoThu) datVaoThu(false);
   const chan = baoTriOn && !vaoThu;
   $("maint").hidden = !chan;
@@ -3248,7 +3314,7 @@ function adminToggleBaoTri() {
       if (/mật khẩu|quá nhiều lần/i.test(msg)) { adminSavePass(""); adminShowLogin(msg); }
       else showStatus(msg, true);
     })
-    .adminDatBaoTri(adminPass, baoTriOn ? "0" : "1");
+    .adminDatBaoTri(adminPass, baoTriOn ? "0" : ($("mtPhut").value ? "1:" + $("mtPhut").value : "1"));
 }
 
 // Khởi động
