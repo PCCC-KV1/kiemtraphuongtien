@@ -1,15 +1,14 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#04060A">
+<meta name="theme-color" content="#EEF1F5">
 <title>Chỉ huy - Kiểm tra PCCC</title>
 <link rel="icon" href="chihuy-icon.png">
 <link rel="apple-touch-icon" href="chihuy-icon.png">
 <meta name="apple-mobile-web-app-title" content="Chỉ huy PCCC">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<script>try{if(localStorage.getItem("pccc_theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 <style>
 :root{--bg:#04060A;--card:#0D131D;--line:#222C3C;--ink:#F3F6FB;--muted:#8C98AB;--ember:#FF6A1A;--ok:#2EE6A6;--bad:#FF4D6D;--warn:#FFB020;color-scheme:dark}
 :root[data-theme="light"]{--bg:#EEF1F5;--card:#FFFFFF;--line:#D3D9E2;--ink:#111722;--muted:#4A5668;--ember:#C2410C;--ok:#05704B;--bad:#C0183E;--warn:#94490A;color-scheme:light}
@@ -42,17 +41,17 @@ button{border:0;background:var(--ember);color:#fff;font-weight:700;cursor:pointe
 button:disabled{opacity:.6}
 #khoa{width:auto;background:none;border:1px solid var(--line);color:var(--muted);padding:8px 14px;font-weight:600}
 #loi{color:var(--bad);margin:0}
-body.khoa{background:radial-gradient(120% 55% at 50% 0%,rgba(190,30,30,.38),transparent 70%),var(--bg);min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+body.khoa{background:radial-gradient(120% 55% at 50% 0%,rgba(190,30,30,.14),transparent 70%),var(--bg);min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
 body.khoa::before{content:"";position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:3px;background:linear-gradient(90deg,transparent,#E0242F,#F2C14E,#E0242F,transparent)}
 body.khoa main{width:100%;max-width:420px}
 body.khoa>main>h1,body.khoa #trang{display:none}
 #cua{text-align:center}
 #cua[hidden]{display:none}
 .huy{width:112px;height:128px;display:block;margin:0 auto 18px;filter:drop-shadow(0 14px 26px rgba(224,36,47,.45))}
-.nho{margin:0;color:#D9A62E;font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+.nho{margin:0;color:#8A5A00;font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
 .to{margin:6px 0 4px;font:700 42px/1.1 "Barlow Condensed",system-ui,sans-serif;text-transform:uppercase}
 .mo{margin:0;color:var(--muted)}
-.the{margin-top:26px;padding:18px;border-radius:18px;background:var(--card);border:1px solid rgba(217,166,46,.38);box-shadow:0 24px 50px -28px rgba(0,0,0,.7);text-align:left}
+.the{margin-top:26px;padding:18px;border-radius:18px;background:var(--card);border:1px solid rgba(217,166,46,.38);box-shadow:0 20px 40px -26px rgba(16,24,40,.4);text-align:left}
 .the label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px}
 .o{position:relative}
 .o input{padding-right:70px;background:var(--bg)}
