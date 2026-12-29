@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060A">
+<title>Chỉ huy - Kiểm tra PCCC</title>
+<link rel="icon" href="chihuy-icon.png">
+<link rel="apple-touch-icon" href="chihuy-icon.png">
+<meta name="apple-mobile-web-app-title" content="Chỉ huy PCCC">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<script>try{if(localStorage.getItem("pccc_theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
+<style>
+:root{--bg:#04060A;--card:#0D131D;--line:#222C3C;--ink:#F3F6FB;--muted:#8C98AB;--ember:#FF6A1A;--ok:#2EE6A6;--bad:#FF4D6D;--warn:#FFB020;color-scheme:dark}
+:root[data-theme="light"]{--bg:#EEF1F5;--card:#FFFFFF;--line:#D3D9E2;--ink:#111722;--muted:#4A5668;--ember:#C2410C;--ok:#05704B;--bad:#C0183E;--warn:#94490A;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 28px) max(16px,env(safe-area-inset-left,0px))}
+main{max-width:640px;margin:0 auto}
+h1{font:700 30px/1.1 "Barlow Condensed",system-ui,sans-serif;text-transform:uppercase;margin:0}
+.sub{color:var(--muted);margin:4px 0 16px;font-size:13px}
+.xe{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--muted);border-radius:14px;padding:14px;margin-bottom:12px}
+.xe.ok{border-left-color:var(--ok)}.xe.bad{border-left-color:var(--bad)}.xe.wait{border-left-color:var(--warn)}
+.head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+h2{font:700 23px/1.1 "Barlow Condensed",system-ui,sans-serif;margin:0}
+.unit{color:var(--muted);font-size:12px}
+.tag{font-weight:700;font-size:13px;white-space:nowrap}
+.ok .tag,.t-ok{color:var(--ok)}.bad .tag,.t-bad{color:var(--bad)}.wait .tag,.t-wait{color:var(--warn)}
+.nguoi{margin-top:10px}
+.ng{border-top:1px solid var(--line);padding:9px 0 3px;overflow-wrap:anywhere}
+.dong{display:flex;justify-content:space-between;gap:10px}
+.tt{font-weight:700;white-space:nowrap}
+.ng small{display:block;color:var(--muted)}
+.loi{margin:6px 0 2px;padding:0 0 0 10px;list-style:none;border-left:2px solid var(--bad)}
+.loi li{padding:3px 0}
+input,button{font:inherit;border-radius:12px;padding:13px 14px;width:100%;margin-bottom:10px}
+input{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:16px}
+button{border:0;background:var(--ember);color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+#khoa{width:auto;background:none;border:1px solid var(--line);color:var(--muted);padding:8px 14px;font-weight:600}
+#loi{color:var(--bad);margin:0}
+body.khoa{background:radial-gradient(120% 55% at 50% 0%,rgba(190,30,30,.38),transparent 70%),var(--bg);min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+body.khoa::before{content:"";position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:3px;background:linear-gradient(90deg,transparent,#E0242F,#F2C14E,#E0242F,transparent)}
+body.khoa main{width:100%;max-width:420px}
+body.khoa>main>h1,body.khoa #trang{display:none}
+#cua{text-align:center}
+#cua[hidden]{display:none}
+.huy{width:112px;height:128px;display:block;margin:0 auto 18px;filter:drop-shadow(0 14px 26px rgba(224,36,47,.45))}
+.nho{margin:0;color:#D9A62E;font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+.to{margin:6px 0 4px;font:700 42px/1.1 "Barlow Condensed",system-ui,sans-serif;text-transform:uppercase}
+.mo{margin:0;color:var(--muted)}
+.the{margin-top:26px;padding:18px;border-radius:18px;background:var(--card);border:1px solid rgba(217,166,46,.38);box-shadow:0 24px 50px -28px rgba(0,0,0,.7);text-align:left}
+.the label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px}
+.o{position:relative}
+.o input{padding-right:70px;background:var(--bg)}
+input:focus-visible,button:focus-visible{outline:2px solid #F2C14E;outline-offset:2px}
+.o button{position:absolute;right:6px;top:7px;width:auto;margin:0;padding:8px 10px;background:none;color:var(--muted);font-size:13px;font-weight:600}
+#vao{background:linear-gradient(100deg,#B3121F,#E8590C);margin:4px 0 0;text-transform:uppercase;letter-spacing:.08em}
+#loi:not(:empty){margin-top:12px;text-align:center}
+.chan{margin:22px 0 0;color:var(--muted);font-size:12px}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<main>
+<h1>Tình hình kiểm tra xe</h1>
+<p class="sub" id="trang" role="status"></p>
+<form id="cua" hidden>
+<svg class="huy" viewBox="0 0 112 128" aria-hidden="true">
+<path d="M56 3 105 20v42c0 31-21 52-49 63C28 114 7 93 7 62V20z" fill="#A5121E" stroke="#F2C14E" stroke-width="5"/>
+<path d="M56 14 95 27v35c0 25-16 42-39 52-23-10-39-27-39-52V27z" fill="none" stroke="#F2C14E" stroke-opacity=".55" stroke-width="1.5"/>
+<path d="m56 33 8.2 18.7 20.3 1.9-15.3 13.5 4.5 19.9L56 76.6 38.3 87l4.5-19.9-15.3-13.5 20.3-1.9z" fill="#F2C14E"/>
+</svg>
+<p class="nho">Phòng cháy chữa cháy</p>
+<h2 class="to">Bảng chỉ huy</h2>
+<p class="mo">Kiểm tra phương tiện hằng ngày</p>
+<div class="the">
+<label for="mk">Mật khẩu chỉ huy</label>
+<div class="o"><input id="mk" type="password" autocomplete="current-password" required><button id="hienmk" type="button">Hiện</button></div>
+<button id="vao">Vào bảng chỉ huy</button>
+<p id="loi" role="alert"></p>
+</div>
+<p class="chan" id="homnay"></p>
+</form>
+<div id="ds"></div>
+<button id="khoa" type="button" hidden>Khoá lại</button>
+</main>
+<script>
+const KEY="AIzaSyDceOJ4eEJ4yPTBnGqMYvuivlVDvfL-BCk";
+const DB="https://pccc-kv1-97db1-default-rtdb.asia-southeast1.firebasedatabase.app";
+const LOC=["Carbin","Ngăn 1","Ngăn 2","Ngăn 3","Ngăn 4","Ngăn 5","Ngăn 6","Ngăn 7","Nóc xe"];
+const PHAN=[["Người 1",["Carbin","Ngăn 1"]],["Người 2",["Ngăn 2","Ngăn 3"]],["Người 3",["Ngăn 4","Ngăn 7"]],["Người 4",["Ngăn 5","Ngăn 6"]]];
+const XE=[{ma:"15CD-000_04",bks:"15CD-000.04",don:"Phân đội Hồng Bàng"},
+  {ma:"15A-006_81",bks:"15A-006.81",don:"Phân đội Hồng Bàng"},
+  {ma:"15A-007_04",bks:"15A-007.04",don:"Phân đội Trung Tâm"}];
+let tam=false,auth=null,ngay="",lech=0,dangNoi=false;
+
+function doc(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function ghi(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+async function goi(url,opt){
+  const res=await fetch(url,opt),b=await res.json().catch(()=>null);
+  if(!res.ok){const e=new Error((b&&b.error&&(b.error.message||b.error))||"Lỗi "+res.status);e.ma=res.status;throw e}
+  return b;
+}
+// Dùng chung mã đăng nhập ẩn danh với app, để không làm mất tên đã khoá trên máy này
+async function dangNhap(){
+  if(auth&&Date.now()<auth.het)return auth;
+  const cu=doc("pccc_fb");let r=null,id,token,rt;
+  if(cu&&cu.refreshToken){
+    try{r=await goi("https://securetoken.googleapis.com/v1/token?key="+KEY,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(cu.refreshToken)});
+      id=r.user_id;token=r.id_token;rt=r.refresh_token}
+    catch(e){if(!/TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/.test(e.message))throw e;r=null}
+  }
+  if(!r){r=await goi("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({returnSecureToken:true})});
+    id=r.localId;token=r.idToken;rt=r.refreshToken}
+  try{const p=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));const d=p.iat*1000-Date.now();lech=Math.abs(d)>60000?d:0}catch(e){}
+  ghi("pccc_fb",{uid:id,refreshToken:rt});
+  return auth={uid:id,token:token,het:Date.now()+3400000};
+}
+const url=p=>DB+"/"+p+".json?auth="+encodeURIComponent(auth.token);
+const homNay=()=>new Date(Date.now()+lech+7*3600000).toISOString().slice(0,10);
+
+function dat(x,path,val){
+  const k=path.split("/").filter(Boolean);
+  if(!k.length){x.data=val||{};return}
+  let o=x.data||(x.data={});
+  for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=="object")o[k[i]]={};o=o[k[i]]}
+  if(val===null)delete o[k[k.length-1]];else o[k[k.length-1]]=val;
+}
+function dong(x){if(x.es)x.es.close();x.es=null}
+function nghe(x){
+  const es=new EventSource(url("xe/"+x.ma+"/"+ngay));x.es=es;x.luc=Date.now();
+  const nhan=gop=>ev=>{
+    if(x.es!==es)return;
+    let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(gop)Object.keys(m.data||{}).forEach(k=>dat(x,m.path+"/"+k,m.data[k]));else dat(x,m.path,m.data);
+    x.luc=Date.now();x.co=true;ve();
+  };
+  es.addEventListener("put",nhan(false));
+  es.addEventListener("patch",nhan(true));
+  es.addEventListener("keep-alive",()=>{x.luc=Date.now()});
+  es.addEventListener("auth_revoked",()=>{auth=null;dong(x)});
+  es.addEventListener("cancel",()=>dong(x));
+  es.onerror=()=>{if(x.es===es){dong(x);ve()}};
+}
+async function noi(){
+  if(!daMo()||dangNoi||document.hidden)return;
+  dangNoi=true;
+  try{
+    await dangNhap();
+    if(!daMo())return;
+    // Hết hạn hoặc bị thu hồi thì khoá lại
+    const het=await goi(url("chiHuy/"+auth.uid));
+    if(!daMo())return;
+    if(!(het>Date.now()+lech)){khoaTrang();return}
+    const d=homNay();
+    if(d!==ngay){ngay=d;XE.forEach(x=>{dong(x);x.data=null;x.co=false})}
+    for(const x of XE){
+      if(!x.ds){x.ds=await goi(url("ds/"+x.ma))||null}
+      if(x.es&&Date.now()-x.luc>70000)dong(x);
+      if(!x.es)nghe(x);
+    }
+    ve();
+  }catch(e){
+    if(e.ma===401)auth=null;
+    document.getElementById("trang").textContent="Không tải được dữ liệu. Kiểm tra mạng, trang sẽ tự thử lại.";
+  }finally{dangNoi=false}
+}
+
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function phan(x){
+  const d=x.data||{};
+  return PHAN.map(([nguoi,viTri],i)=>{
+    const n="n"+(i+1),r=d.roster&&d.roster[n],luu=(d.items&&d.items[n])||{};
+    const muc=(x.ds||[]).map((v,j)=>({stt:j+1,ten:v[0],loc:v[3]})).filter(m=>viTri.includes(m.loc))
+      .sort((a,b)=>LOC.indexOf(a.loc)-LOC.indexOf(b.loc)||a.stt-b.stt).map(m=>Object.assign(m,luu["s"+m.stt]||{}));
+    const done=muc.filter(m=>m.status).length,thieu=muc.filter(m=>m.status==="thieu");
+    const cac=(d.confirm&&d.confirm[n])||{},khoa=Object.keys(cac).sort(),c=khoa.length?cac[khoa[khoa.length-1]]:null;
+    const detail=thieu.map(m=>m.stt+". "+m.ten+(m.note?" ("+m.note+")":"")).join("\n");
+    const xong=!!c&&done===muc.length&&c.missing===thieu.length&&c.ok===muc.length-thieu.length&&(c.detail||"")===detail;
+    return{nguoi,viTri:viTri.join(", "),ten:r?r.ten:"",done,total:muc.length,thieu,xong,at:xong?c.at:""};
+  });
+}
+function ve(){
+  if(!daMo())return;
+  document.getElementById("ds").innerHTML=XE.map(x=>{
+    const head=(cls,tag)=>'<section class="xe '+cls+'"><div class="head"><div><h2>'+x.bks+'</h2><span class="unit">'+x.don+'</span></div><span class="tag">'+tag+'</span></div>';
+    if(!x.co||!x.ds)return head("",x.ds===null?"Chưa có danh sách":"Đang tải...")+"</section>";
+    const p=phan(x),xong=p.filter(q=>q.xong).length;
+    const thieu=p.reduce((t,q)=>t+q.thieu.length,0);
+    const cls=thieu?"bad":xong===p.length?"ok":"wait";
+    const tag=(thieu?"⚠ Thiếu/hỏng "+thieu+" · ":xong===p.length?"✓ Đủ cả · ":"")+xong+"/"+p.length;
+    const rows=p.map(q=>{
+      const n=q.thieu.length;
+      const s=n?["bad","⚠ Thiếu "+n]:q.xong?["ok","✓ Đủ "+q.done+"/"+q.total]:["wait",!q.ten?"Chưa nhận":q.done<q.total?"Đang kiểm "+q.done+"/"+q.total:"Chưa xác nhận"];
+      const gio=q.xong?"Đã xác nhận "+q.at.slice(0,5):n?"Chưa xác nhận":"";
+      const loi=q.thieu.map(m=>'<li><b class="t-bad">'+esc(m.ten)+"</b>"+(m.note?": "+esc(m.note):"")+"<small>"+esc(m.loc)+" · "+esc(String(m.at||"").slice(0,5))+"</small></li>").join("");
+      return'<div class="ng"><div class="dong"><b>'+(esc(q.ten)||"—")+'</b><span class="tt t-'+s[0]+'">'+s[1]+"</span></div><small>"+q.viTri+(gio?" · "+esc(gio):"")+"</small>"+(loi?'<ul class="loi">'+loi+"</ul>":"")+"</div>";
+    }).join("");
+    return head(cls,tag)+'<div class="nguoi">'+rows+"</div></section>";
+  }).join("");
+  const mat=XE.some(x=>x.co&&!x.es);
+  document.getElementById("trang").textContent="Hôm nay "+ngay.split("-").reverse().join("/")+(mat?" · Mất kết nối, đang nối lại":" · Tự cập nhật");
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)XE.forEach(dong);else noi()});
+// ===== Mật khẩu chỉ huy do Apps Script kiểm tra và cấp quyền đọc. Không ghi mật khẩu vào file này. =====
+const HAN=7*86400000;
+function daMo(){return Number(doc("pccc_chihuy"))>Date.now()||tam}
+const $=id=>document.getElementById(id);
+function hien(){
+  const m=daMo();
+  $("cua").hidden=m;document.body.classList.toggle("khoa",!m);$("mk").type="password";$("hienmk").textContent="Hiện";$("khoa").hidden=!m;
+  if(!m){XE.forEach(x=>{dong(x);x.data=null;x.co=false});ngay="";$("ds").innerHTML="";$("trang").textContent="Nhập mật khẩu để xem."}
+  else{$("trang").textContent="Đang tải...";noi()}
+}
+async function kiemTra(pass){
+  await dangNhap();
+  return new Promise((ok,loi)=>{
+    const ten="__ch"+Date.now(),s=document.createElement("script");
+    const xong=(e)=>{clearTimeout(t);window[ten]=()=>{};s.remove();e?loi(new Error(e)):ok()};
+    const t=setTimeout(()=>xong("Máy chủ không trả lời. Thử lại."),15000);
+    window[ten]=b=>xong(b&&b.ok?"":(b&&b.error)||"Lỗi máy chủ.");
+    s.onerror=()=>xong("Không kết nối được. Kiểm tra mạng.");
+    s.src=window.PCCC_EXEC+"?api=1&fn=capQuyen&vai=chiHuy&uid="+auth.uid+"&callback="+ten+"&ma="+encodeURIComponent(pass);
+    document.head.appendChild(s);
+  });
+}
+$("hienmk").addEventListener("click",()=>{const an=$("mk").type==="password";$("mk").type=an?"text":"password";$("hienmk").textContent=an?"Ẩn":"Hiện"});
+$("homnay").textContent=new Date().toLocaleDateString("vi-VN",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"});
+$("cua").addEventListener("submit",async e=>{
+  e.preventDefault();$("loi").textContent="";$("vao").disabled=true;
+  try{await kiemTra($("mk").value);tam=true;ghi("pccc_chihuy",Date.now()+HAN);$("mk").value="";hien()}
+  catch(err){$("loi").textContent=err.message}
+  finally{$("vao").disabled=false}
+});
+function khoaTrang(){tam=false;ghi("pccc_chihuy",0);hien()}
+$("khoa").addEventListener("click",()=>{if(auth)fetch(url("chiHuy/"+auth.uid),{method:"DELETE"}).catch(()=>{});khoaTrang()});
+setInterval(noi,10000);
+hien();
+</script>
+</body>
+</html>
