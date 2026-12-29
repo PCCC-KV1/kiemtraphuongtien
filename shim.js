@@ -67,6 +67,9 @@
       confirmCheck: function (plate, nguoi, token, lines) {
         call("confirmCheck", { plate: plate, nguoi: nguoi, token: token, lines: lines }, ok, fail);
       },
+      capQuyen: function (vai, ma, uid) {
+        call("capQuyen", { vai: vai, ma: ma, uid: uid }, ok, fail);
+      },
       adminDangNhap: function (matKhau) {
         call("adminDangNhap", { pass: matKhau }, ok, fail);
       },

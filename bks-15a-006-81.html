@@ -1440,12 +1440,57 @@ const duLieu = (function () {
     return authCho;
   }
 
+  // ===== MÃ ĐƠN VỊ: máy phải được cấp quyền (nhập mã một lần) mới đọc được dữ liệu =====
+  let quyen = false;
+  let quyenCho = null;
+  function hoiMa() {
+    return new Promise(function (xong) {
+      const f = document.createElement("form");
+      f.id = "cuaMa";
+      f.style.cssText = "position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:var(--bg);color:var(--ink)";
+      f.innerHTML = '<strong style="font-size:22px">Nhập mã đơn vị</strong>' +
+        '<span style="color:var(--muted)">Máy này chỉ cần nhập một lần.</span>' +
+        '<input id="maDv" type="password" autocomplete="off" aria-label="Mã đơn vị" required style="font-size:18px;padding:14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink)">' +
+        '<button id="maOk" style="font-size:16px;font-weight:700;padding:14px;border:0;border-radius:12px;background:#C2410C;color:#fff">Vào app</button>' +
+        '<span id="maLoi" role="alert" style="color:var(--bad)"></span>';
+      document.body.appendChild(f);
+      f.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        const nut = f.querySelector("#maOk"), loi = f.querySelector("#maLoi");
+        nut.disabled = true;
+        loi.textContent = "";
+        google.script.run
+          .withSuccessHandler(function () { f.remove(); xong(); })
+          .withFailureHandler(function (e) { nut.disabled = false; loi.textContent = e.message; })
+          .capQuyen("doi", f.querySelector("#maDv").value, auth.uid);
+      });
+    });
+  }
+  function vaoDoi() {
+    if (quyen) return Promise.resolve();
+    if (quyenCho) return quyenCho;
+    const p = dangNhap().then(function () {
+      return goi(url("thanhVien/" + auth.uid)).then(function (v) {
+        if (!v) return hoiMa();
+      }, function (e) {
+        // Rules cũ chưa có mục thanhVien: cho chạy như trước
+        if (e.ma !== 401 && e.ma !== 403) throw e;
+      });
+    });
+    quyenCho = p.then(function () { quyen = true; quyenCho = null; }, function (e) { quyenCho = null; throw e; });
+    return quyenCho;
+  }
+
   function url(path) {
     return FB_DB + "/" + path + ".json?auth=" + encodeURIComponent(auth.idToken);
   }
   function db(method, path, body) {
     return dangNhap().then(function () {
-      return goi(url(path), body === undefined ? { method: method } : { method: method, body: JSON.stringify(body) });
+      return goi(url(path), body === undefined ? { method: method } : { method: method, body: JSON.stringify(body) })
+        .catch(function (e) {
+          if (method === "GET" && (e.ma === 401 || e.ma === 403)) quyen = false;
+          throw e;
+        });
     });
   }
 
@@ -1458,7 +1503,7 @@ const duLieu = (function () {
 
   function taiDanhSach() {
     if (ds && dsMoi) return Promise.resolve(ds);
-    return db("GET", "ds/" + FB_XE).then(function (v) {
+    return vaoDoi().then(function () { return db("GET", "ds/" + FB_XE); }).then(function (v) {
       if (!v) throw new Error("Chưa có danh sách phương tiện trên Firebase. Người quản trị cần chạy caiDatFirebase.");
       ds = v;
       dsMoi = true;
@@ -1530,7 +1575,7 @@ const duLieu = (function () {
       dongLuong();
       return Promise.reject(new Error("Không có mạng, chưa lưu được. Kiểm tra mạng rồi thử lại."));
     }
-    return dangNhap().then(function () {
+    return vaoDoi().then(dangNhap).then(function () {
       const d = gio().ngay;
       if (d !== ngay) { ngay = d; data = null; dongLuong(); }
       moLuong();
